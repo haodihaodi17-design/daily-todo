@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f6f7f9" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="待做清单" />
+<title>每日待做清单</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --text:#1f2937; --muted:#8a93a0; --line:#edeff3;
+  --important:#e5484d; --trivial:#5b6b82; --daily:#16a34a; --upcoming:#d97706;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;overflow-x:hidden;max-width:100%}
+body{
+  background:var(--bg); color:var(--text); font-size:15px;
+  font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.app{width:100%;max-width:1400px;margin:0 auto;padding:18px 14px 28px}
+
+/* 顶部 */
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.3px}
+.date{color:var(--muted);font-size:12.5px;margin-top:5px}
+.top-right{flex:1;min-width:150px;max-width:260px}
+.stat{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px}
+.stat b{color:var(--text)}
+.bar{height:5px;background:#e6e9ee;border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,#34d399,#16a34a);transition:width .35s}
+
+/* 栅格 */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;align-items:start}
+
+/* 分区卡 */
+.section{background:var(--card);border-radius:14px;padding:14px 13px 8px;position:relative;overflow:hidden;min-width:0;
+  box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 22px rgba(16,24,40,.05)}
+.section::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--c)}
+.sec-head{display:flex;align-items:baseline;gap:8px;margin-bottom:9px}
+.sec-head h2{font-size:15px;margin:0;color:var(--c);font-weight:700}
+.sec-head .cnt{font-size:11.5px;color:var(--muted);margin-left:auto}
+.sec-head .cnt b{color:var(--c)}
+
+/* 添加 */
+.add{display:flex;gap:6px;margin-bottom:4px}
+.add input{
+  flex:1;min-width:0;border:1px solid #e3e7ec;background:#fafbfc;border-radius:9px;
+  padding:8px 10px;font-size:14px;font-family:inherit;color:var(--text);outline:none;
+}
+.add input::placeholder{color:#b4bcc6}
+.add input:focus{border-color:var(--c);background:#fff}
+.add button{flex:none;border:none;background:var(--c);color:#fff;border-radius:9px;
+  padding:8px 12px;font-size:13px;font-family:inherit;cursor:pointer;opacity:.92}
+
+/* 列表 */
+ul.list{list-style:none;margin:2px 0 0;padding:0}
+.item{display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);position:relative}
+.item:last-child{border-bottom:none}
+.check{flex:none;width:20px;height:20px;margin-top:1px;border-radius:50%;border:1.6px solid #cfd6de;
+  background:#fff;cursor:pointer;display:grid;place-items:center;color:#fff;font-size:11px;padding:0;transition:.15s}
+.check:hover{border-color:var(--c)}
+.item.done .check{background:var(--c);border-color:var(--c)}
+.body{flex:1;min-width:0;padding-right:20px}
+.title{font-size:14.5px;line-height:1.5;word-break:break-word;display:flex;align-items:center;gap:6px}
+.title .txt{flex:1;min-width:0}
+.item.done .title .txt{text-decoration:line-through;color:#9aa4b1}
+.pen{flex:none;opacity:0;border:none;background:none;padding:0 2px;cursor:pointer;color:#a9b1bc;
+  font-size:13px;line-height:1;transition:.15s}
+.item:hover .pen,.item:focus-within .pen{opacity:1}
+@media (hover:none){ .pen{opacity:.45} }
+.meta{font-size:11px;color:#a3abb6;margin-top:2px}
+.meta.over{color:#e5484d;font-weight:600}
+.del{position:absolute;top:6px;right:0;border:none;background:none;color:#d2d8e0;font-size:14px;
+  line-height:1;padding:2px 4px;cursor:pointer;opacity:0;transition:.15s}
+.item:hover .del,.item:focus-within .del{opacity:1}
+.del:hover{color:#e5484d}
+@media (hover:none){ .del{opacity:.55} }
+.empty{font-size:12.5px;color:#bcc3cc;padding:10px 0}
+.edit-input{width:100%;border:none;border-bottom:1.4px solid var(--c);background:transparent;
+  font-size:14.5px;font-family:inherit;color:var(--text);outline:none;padding:0 0 2px}
+
+/* 底部 */
+.foot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+  font-size:12px;color:#9aa4b1}
+.foot .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#16a34a;margin-right:5px}
+.foot .dot.warn{background:#d97706}
+.foot .dot.err{background:#e5484d}
+.btn{border:1px solid #e3e7ec;background:#fff;color:#5b6b82;border-radius:8px;padding:6px 11px;
+  font-size:12px;font-family:inherit;cursor:pointer}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,10px);background:#1f2937;color:#fff;
+  padding:9px 14px;border-radius:10px;font-size:12.5px;opacity:0;pointer-events:none;transition:.22s;z-index:99}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:560px){
+  .top-right{width:100%;max-width:none;flex:none}
+  .top{align-items:flex-start}
+  .grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div>
+      <h1>每日待做清单</h1>
+      <div class="date" id="dateLine"></div>
+    </div>
+    <div class="top-right">
+      <div class="stat"><span>完成进度</span><span><b id="doneNum">0</b> / <span id="allNum">0</span></span></div>
+      <div class="bar"><i id="barFill"></i></div>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="foot">
+    <div><span class="dot" id="dot"></span><span id="syncText">正在连接…</span></div>
+    <div><button class="btn" id="btnRefresh">刷新</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 配置：部署到云端后，把下面两项换成你的 Supabase 地址和 anon key ===== */
+var CONFIG = {
+  SUPABASE_URL: "",        // 例如 https://xxxx.supabase.co
+  SUPABASE_ANON_KEY: "",   // 例如 eyJhbGciOi...
+  TABLE: "todos"
+};
+/* ========================================================================= */
+
+(function () {
+  'use strict';
+
+  var CATS = [
+    { key:'important', name:'重要',     ph:'添加一件重要的事…', color:'#e5484d' },
+    { key:'trivial',   name:'琐事',     ph:'添加琐事，比如回个消息…', color:'#5b6b82' },
+    { key:'daily',     name:'每日必做', ph:'添加每天都要做的事…', color:'#16a34a' },
+    { key:'upcoming',  name:'近期待做', ph:'添加一件事，可设截止日…', color:'#d97706' }
+  ];
+  var WD = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+  var LS_KEY = 'todoWeb.local.v1';
+
+  var cloud = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+  var state = { items: [] };
+  var localOnly = false;
+
+  function pad(n){ return n < 10 ? '0' + n : '' + n; }
+  function todayStr(){
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+  }
+  function fmtToday(){
+    var d = new Date();
+    return d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日 ' + WD[d.getDay()];
+  }
+  function fmtDue(s){
+    if (!s) return '';
+    var p = String(s).slice(0,10).split('-');
+    if (p.length < 3) return s;
+    return (+p[1]) + '月' + (+p[2]) + '日';
+  }
+  function dayDiff(a, b){
+    return Math.round((new Date(a + 'T00:00:00') - new Date(b + 'T00:00:00')) / 86400000);
+  }
+  function uid(){
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0;
+      return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+    });
+  }
+  function toast(msg){
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ t.classList.remove('show'); }, 2200);
+  }
+
+  /* ---------- 存储层 ---------- */
+  function headers(){
+    return {
+      'apikey': CONFIG.SUPABASE_ANON_KEY,
+      'Authorization': 'Bearer ' + CONFIG.SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json'
+    };
+  }
+  function api(path, opt){
+    opt = opt || {};
+    var url = CONFIG.SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/' + path;
+    var h = headers();
+    if (opt.prefer) h['Prefer'] = opt.prefer;
+    return fetch(url, { method: opt.method || 'GET', headers: h, body: opt.body })
+      .then(function (r) {
+        if (!r.ok) return r.text().then(function (t) { throw new Error(r.status + ' ' + t); });
+        return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
+      });
+  }
+
+  function lsLoad(){
+    try {
+      var d = JSON.parse(localStorage.getItem(LS_KEY));
+      if (d && Array.isArray(d.items)) return d.items;
+    } catch (e) {}
+    return [];
+  }
+  function lsSave(items){
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ items: items })); } catch (e) {}
+  }
+
+  function load(){
+    if (!cloud) {
+      localOnly = true;
+      state.items = lsLoad();
+      setSync('本地模式 · 数据存在这台设备', 'warn');
+      render();
+      return;
+    }
+    setSync('正在读取云端…', '');
+    api(CONFIG.TABLE + '?select=*')
+      .then(function (rows) {
+        state.items = (rows || []).map(normalize);
+        setSync('已同步 · ' + new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}), '');
+        render();
+      })
+      .catch(function (e) {
+        setSync('读取失败：' + e.message, 'err');
+      });
+  }
+  function normalize(r){
+    return {
+      id: r.id, cat: r.cat, title: r.title,
+      done: !!r.done, due: r.due || '', created_at: r.created_at || '',
+      _new: false
+    };
+  }
+
+  function setSync(text, kind){
+    document.getElementById('syncText').textContent = text;
+    document.getElementById('dot').className = 'dot' + (kind ? ' ' + kind : '');
+  }
+
+  /* ---------- 增删改 ---------- */
+  function addItem(cat, title, due){
+    var it = { id: uid(), cat: cat, title: title, done: false, due: due || '', created_at: new Date().toISOString() };
+    state.items.push(it);
+    render();
+    if (!cloud) { lsSave(state.items); return; }
+    api(CONFIG.TABLE, {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: JSON.stringify({ cat: cat, title: title, done: false, due: due || null })
+    }).then(function (rows) {
+      if (rows && rows[0]) {
+        it.id = rows[0].id;
+        it.created_at = rows[0].created_at || it.created_at;
+      }
+      setSync('已同步', '');
+    }).catch(function (e) {
+      state.items = state.items.filter(function (x) { return x.id !== it.id; });
+      render();
+      setSync('保存失败：' + e.message, 'err');
+      toast('保存失败，已撤销');
+    });
+  }
+
+  function toggle(it){
+    it.done = !it.done;
+    render();
+    if (!cloud) { lsSave(state.items); return; }
+    api(CONFIG.TABLE + '?id=eq.' + it.id, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify({ done: it.done })
+    }).then(function(){ setSync('已同步', ''); })
+      .catch(function (e) {
+        it.done = !it.done;
+        render();
+        setSync('更新失败：' + e.message, 'err');
+        toast('更新失败');
+      });
+  }
+
+  function rename(it, title){
+    var old = it.title;
+    it.title = title;
+    render();
+    if (!cloud) { lsSave(state.items); return; }
+    api(CONFIG.TABLE + '?id=eq.' + it.id, {
+      method: 'PATCH', prefer: 'return=minimal',
+      body: JSON.stringify({ title: title })
+    }).catch(function (e) {
+      it.title = old; render();
+      toast('改名失败：' + e.message);
+    });
+  }
+
+  function remove(it){
+    state.items = state.items.filter(function (x) { return x.id !== it.id; });
+    render();
+    if (!cloud) { lsSave(state.items); toast('已删除'); return; }
+    api(CONFIG.TABLE + '?id=eq.' + it.id, { method: 'DELETE', prefer: 'return=minimal' })
+      .then(function(){ toast('已删除'); })
+      .catch(function (e) {
+        state.items.push(it); render();
+        toast('删除失败：' + e.message);
+      });
+  }
+
+  /* ---------- 渲染 ---------- */
+  function sortGroup(list){
+    return list.slice().sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;                 // 完成的沉底
+      return String(b.created_at).localeCompare(String(a.created_at)); // 新的在上
+    });
+  }
+
+  function render(){
+    document.getElementById('dateLine').textContent = fmtToday();
+
+    var grid = document.getElementById('grid');
+    var focusedId = document.activeElement && document.activeElement.getAttribute('data-focus');
+    grid.innerHTML = '';
+
+    CATS.forEach(function (cat) {
+      var all = state.items.filter(function (i) { return i.cat === cat.key; });
+      var doneCount = all.filter(function (i) { return i.done; }).length;
+
+      var sec = document.createElement('section');
+      sec.className = 'section';
+      sec.style.setProperty('--c', cat.color);
+
+      var head = document.createElement('div');
+      head.className = 'sec-head';
+      var h2 = document.createElement('h2'); h2.textContent = cat.name;
+      var cnt = document.createElement('div'); cnt.className = 'cnt';
+      cnt.innerHTML = all.length ? '<b>' + doneCount + '</b> / ' + all.length : '';
+      head.appendChild(h2); head.appendChild(cnt); sec.appendChild(head);
+
+      var add = document.createElement('div'); add.className = 'add';
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.placeholder = cat.ph; inp.setAttribute('data-focus','in-' + cat.key);
+      var btn = document.createElement('button'); btn.textContent = '添加';
+      add.appendChild(inp); add.appendChild(btn); sec.appendChild(add);
+
+      function doAdd(){
+        var v = inp.value.trim();
+        if (!v) { inp.focus(); return; }
+        addItem(cat.key, v, '');
+        inp.value = '';
+        var again = document.querySelector('[data-focus="in-' + cat.key + '"]');
+        if (again) again.focus();
+      }
+      btn.addEventListener('click', doAdd);
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); doAdd(); }
+      });
+
+      var ul = document.createElement('ul'); ul.className = 'list';
+      if (!all.length) {
+        var em = document.createElement('li'); em.className = 'empty'; em.textContent = '暂无事项';
+        ul.appendChild(em);
+      }
+      sortGroup(all).forEach(function (it) { ul.appendChild(row(cat, it)); });
+      sec.appendChild(ul);
+      grid.appendChild(sec);
+    });
+
+    var done = 0, total = 0;
+    state.items.forEach(function (i) { total++; if (i.done) done++; });
+    document.getElementById('doneNum').textContent = done;
+    document.getElementById('allNum').textContent = total;
+    document.getElementById('barFill').style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+
+    if (focusedId) {
+      var el = document.querySelector('[data-focus="' + focusedId + '"]');
+      if (el) el.focus();
+    }
+  }
+
+  function row(cat, it){
+    var li = document.createElement('li');
+    li.className = 'item' + (it.done ? ' done' : '');
+    li.style.setProperty('--c', cat.color);
+
+    var check = document.createElement('button');
+    check.className = 'check'; check.type = 'button';
+    check.textContent = it.done ? '✓' : '';
+    check.addEventListener('click', function () { toggle(it); });
+    li.appendChild(check);
+
+    var body = document.createElement('div'); body.className = 'body';
+
+    var title = document.createElement('div'); title.className = 'title';
+    var txt = document.createElement('span'); txt.className = 'txt'; txt.textContent = it.title;
+    var pen = document.createElement('button');
+    pen.className = 'pen'; pen.type = 'button'; pen.textContent = '✎'; pen.title = '修改';
+    pen.addEventListener('click', function (e) { e.stopPropagation(); startEdit(body, title, it); });
+    title.appendChild(txt); title.appendChild(pen);
+    body.appendChild(title);
+
+    if (it.due) {
+      var meta = document.createElement('div'); meta.className = 'meta';
+      var diff = dayDiff(it.due, todayStr());
+      if (diff < 0 && !it.done) { meta.className = 'meta over'; meta.textContent = '截止 ' + fmtDue(it.due) + ' · 已逾期 ' + (-diff) + ' 天'; }
+      else if (diff === 0 && !it.done) { meta.className = 'meta over'; meta.textContent = '截止 ' + fmtDue(it.due) + ' · 今天到期'; }
+      else { meta.textContent = '截止 ' + fmtDue(it.due); }
+      body.appendChild(meta);
+    }
+    li.appendChild(body);
+
+    var del = document.createElement('button');
+    del.className = 'del'; del.type = 'button'; del.textContent = '✕'; del.title = '删除';
+    del.addEventListener('click', function (e) { e.stopPropagation(); remove(it); });
+    li.appendChild(del);
+
+    return li;
+  }
+
+  function startEdit(body, titleNode, it){
+    var old = it.title;
+    var input = document.createElement('input');
+    input.className = 'edit-input'; input.type = 'text'; input.value = old;
+    titleNode.style.display = 'none';
+    body.insertBefore(input, body.firstChild);
+    input.focus();
+    var len = input.value.length;
+    try { input.setSelectionRange(len, len); } catch (e) {}
+
+    var closed = false;
+    function finish(save){
+      if (closed) return; closed = true;
+      var v = input.value.trim();
+      if (save && v && v !== old) rename(it, v);
+      else render();
+    }
+    input.addEventListener('blur', function () { finish(true); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+      if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+  }
+
+  /* ---------- 启动 ---------- */
+  document.getElementById('btnRefresh').addEventListener('click', function () {
+    if (cloud) load();
+    else { state.items = lsLoad(); render(); toast('已刷新'); }
+  });
+
+  if (cloud) {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') load();
+    });
+    setInterval(function () {
+      if (document.visibilityState === 'visible') load();
+    }, 20000);
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
