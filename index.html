@@ -252,7 +252,7 @@ var CONFIG = {
       .then(function (rows) {
         state.items = resetDaily((rows || []).map(normalize));
         setSync('已同步 · ' + new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}), '');
-        render();
+        if (!isEditing()) render();
       })
       .catch(function (e) {
         setSync('读取失败：' + e.message, 'err');
@@ -346,11 +346,25 @@ var CONFIG = {
     });
   }
 
+  function isEditing(){
+    var a = document.activeElement;
+    if (!a) return false;
+    if (a.classList && a.classList.contains('edit-input')) return true;
+    var df = a.getAttribute && a.getAttribute('data-focus');
+    return !!(df && df.indexOf('in-') === 0 && a.value && a.value.length);
+  }
+
   function render(){
     document.getElementById('dateLine').textContent = fmtToday();
 
     var grid = document.getElementById('grid');
-    var focusedId = document.activeElement && document.activeElement.getAttribute('data-focus');
+    var active = document.activeElement;
+    var focusedId = active && active.getAttribute && active.getAttribute('data-focus');
+    var draftVal = null, draftPos = 0;
+    if (focusedId && focusedId.indexOf('in-') === 0 && active.value !== undefined) {
+      draftVal = active.value;
+      draftPos = active.selectionStart || 0;
+    }
     grid.innerHTML = '';
 
     CATS.forEach(function (cat) {
@@ -405,7 +419,13 @@ var CONFIG = {
 
     if (focusedId) {
       var el = document.querySelector('[data-focus="' + focusedId + '"]');
-      if (el) el.focus();
+      if (el) {
+        if (draftVal !== null) {
+          el.value = draftVal;
+          try { el.setSelectionRange(draftPos, draftPos); } catch (e) {}
+        }
+        el.focus();
+      }
     }
   }
 
