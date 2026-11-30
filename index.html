@@ -214,10 +214,35 @@ var CONFIG = {
     try { localStorage.setItem(LS_KEY, JSON.stringify({ items: items })); } catch (e) {}
   }
 
+  var LAST_DAILY_KEY = 'todoWeb.lastDailyReset';
+
+  /* 过了 0 点，每日必做自动取消勾选（每天只处理一次） */
+  function todayKey(){
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function resetDaily(items){
+    var t = todayKey(), last = null;
+    try { last = localStorage.getItem(LAST_DAILY_KEY); } catch (e) {}
+    if (last === t) return items;
+    try { localStorage.setItem(LAST_DAILY_KEY, t); } catch (e) {}
+    var hit = items.filter(function (x) { return x.cat === 'daily' && x.done; });
+    if (!hit.length) return items;
+    hit.forEach(function (x) { x.done = false; });
+    if (cloud) {
+      api(CONFIG.TABLE + '?cat=eq.daily&done=eq.true', {
+        method: 'PATCH', prefer: 'return=minimal',
+        body: JSON.stringify({ done: false })
+      }).catch(function (e) { toast('每日必做重置失败：' + e.message); });
+    }
+    return items;
+  }
+
   function load(){
     if (!cloud) {
       localOnly = true;
-      state.items = lsLoad();
+      state.items = resetDaily(lsLoad());
+      lsSave(state.items);
       setSync('本地模式 · 数据存在这台设备', 'warn');
       render();
       return;
@@ -225,7 +250,7 @@ var CONFIG = {
     setSync('正在读取云端…', '');
     api(CONFIG.TABLE + '?select=*')
       .then(function (rows) {
-        state.items = (rows || []).map(normalize);
+        state.items = resetDaily((rows || []).map(normalize));
         setSync('已同步 · ' + new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}), '');
         render();
       })
