@@ -83,6 +83,40 @@ ul.list{list-style:none;margin:2px 0 0;padding:0}
 .edit-input{width:100%;border:none;border-bottom:1.4px solid var(--c);background:transparent;
   font-size:14.5px;font-family:inherit;color:var(--text);outline:none;padding:0 0 2px}
 
+/* 往日清单入口 */
+.hidden{display:none !important}
+.hist-btn{margin-top:9px;width:100%;border:1px solid #e3e7ec;background:#fff;color:#5b6b82;
+  border-radius:8px;padding:6px 10px;font-size:12px;font-family:inherit;cursor:pointer;transition:.15s}
+.hist-btn:hover{border-color:#cfd6de;color:#1f2937}
+.history{margin-top:14px}
+.day-block{padding:0 0 6px;border-bottom:1px dashed var(--line)}
+.day-block:last-child{border-bottom:none;padding-bottom:0}
+.day-head{display:flex;align-items:baseline;gap:8px;font-size:13px;font-weight:700;color:#334155;padding:10px 0 4px}
+.day-head span{font-weight:400;font-size:11.5px;color:var(--muted)}
+.h-item{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:14px}
+.h-item .t{flex:1;min-width:0;word-break:break-word;line-height:1.5}
+.h-item.is-done .t{color:#9aa4b1;text-decoration:line-through}
+.h-item .dotm{flex:none;width:15px;height:15px;border-radius:50%;border:1.5px solid #d2d8e0;margin-top:3px;
+  display:grid;place-items:center;font-size:9.5px;color:#fff}
+.h-item.is-done .dotm{background:#16a34a;border-color:#16a34a}
+.move{flex:none;border:1px solid #dbe3ea;background:#f8fafc;color:#5b6b82;border-radius:7px;
+  padding:3px 8px;font-size:11.5px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.move:hover{border-color:#16a34a;color:#16a34a}
+.rev-note{background:#f8fafc;border-radius:9px;padding:8px 10px;margin:4px 0 6px;font-size:12.5px;
+  color:#4b5563;line-height:1.65}
+.rev-note b{color:#334155;font-weight:600}
+.tag{flex:none;font-size:10.5px;color:#d97706;background:#fff7ed;border-radius:5px;
+  padding:1px 5px;white-space:nowrap}
+
+/* 每日迭代 */
+.review{margin-top:14px}
+.rev-field{margin-bottom:9px}
+.rev-field label{display:block;font-size:12px;color:#6b7280;font-weight:600;margin-bottom:5px}
+.rev-field textarea{width:100%;min-height:56px;resize:vertical;border:1px solid #e3e7ec;background:#fafbfc;
+  border-radius:9px;padding:9px 10px;font-size:14px;line-height:1.6;font-family:inherit;color:var(--text);outline:none}
+.rev-field textarea::placeholder{color:#b4bcc6}
+.rev-field textarea:focus{border-color:#0ea5e9;background:#fff}
+
 /* 底部 */
 .foot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
   font-size:12px;color:#9aa4b1}
@@ -114,10 +148,29 @@ ul.list{list-style:none;margin:2px 0 0;padding:0}
     <div class="top-right">
       <div class="stat"><span>完成进度</span><span><b id="doneNum">0</b> / <span id="allNum">0</span></span></div>
       <div class="bar"><i id="barFill"></i></div>
+      <button class="hist-btn" id="btnHistory">往日清单</button>
     </div>
   </div>
 
   <div class="grid" id="grid"></div>
+
+  <section class="section review" id="reviewCard" style="--c:#0ea5e9">
+    <div class="sec-head"><h2>每日迭代</h2><span class="cnt" id="revDate"></span></div>
+    <div class="rev-field">
+      <label>今天做得好的 / 值得感恩的事</label>
+      <textarea id="revGood" rows="2" placeholder="记一两件今天做得不错、或者想感谢的事"></textarea>
+    </div>
+    <div class="rev-field">
+      <label>今天待优化的事</label>
+      <textarea id="revImprove" rows="2" placeholder="哪里还可以更好"></textarea>
+    </div>
+    <div class="rev-field">
+      <label>具体措施</label>
+      <textarea id="revAction" rows="2" placeholder="明天具体怎么做，越具体越好"></textarea>
+    </div>
+  </section>
+
+  <div class="history hidden" id="history"></div>
 
   <div class="foot">
     <div><span class="dot" id="dot"></span><span id="syncText">正在连接…</span></div>
@@ -131,7 +184,8 @@ ul.list{list-style:none;margin:2px 0 0;padding:0}
 var CONFIG = {
   SUPABASE_URL: "https://deeencirogemxtpewsoh.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_7x6nMazf5PZ4oXBIFbHj1w_KE1_MtjT",
-  TABLE: "todos"
+  TABLE: "todos",
+  REVIEWS: "reviews"
 };
 /* ========================================================================= */
 
@@ -148,7 +202,7 @@ var CONFIG = {
   var LS_KEY = 'todoWeb.local.v1';
 
   var cloud = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
-  var state = { items: [] };
+  var state = { items: [], reviews: [] };
   var localOnly = false;
 
   function pad(n){ return n < 10 ? '0' + n : '' + n; }
@@ -181,6 +235,78 @@ var CONFIG = {
     t.classList.add('show');
     clearTimeout(toast._t);
     toast._t = setTimeout(function(){ t.classList.remove('show'); }, 2200);
+  }
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c];
+    });
+  }
+  function fmtDayFull(s){
+    var p = String(s).split('-');
+    if (p.length < 3) return s;
+    var dt = new Date(s + 'T00:00:00');
+    return (+p[1]) + '月' + (+p[2]) + '日 ' + WD[dt.getDay()];
+  }
+
+  /* ---------- 每日结转：重要/琐事按天归档 ---------- */
+  var CARRY_KEY = 'todoWeb.carried';
+  function carriedIds(){
+    try {
+      var d = JSON.parse(localStorage.getItem(CARRY_KEY) || 'null');
+      if (d && d.day === todayStr() && Array.isArray(d.ids)) return d.ids;
+    } catch (e) {}
+    return [];
+  }
+  function markCarried(ids){
+    try {
+      var old = carriedIds();
+      ids.forEach(function (id) { if (old.indexOf(id) < 0) old.push(id); });
+      localStorage.setItem(CARRY_KEY, JSON.stringify({ day: todayStr(), ids: old }));
+    } catch (e) {}
+  }
+  function inToday(cat, it){
+    /* 之前的日子进往日清单；没有日期的老数据、以及未来日期都算今天 */
+    if (cat === 'important' || cat === 'trivial') return !it.day || String(it.day) >= todayStr();
+    return true;
+  }
+  /* 昨天下班前没划掉的，自动滚到今天；划掉的留在历史的昨天 */
+  function applyRollover(rows){
+    var t = todayStr(), blank = [], carry = [];
+    rows.forEach(function (r) {
+      if (r.cat !== 'important' && r.cat !== 'trivial') return;
+      if (!r.day) { r.day = t; blank.push(r.id); }
+      else if (String(r.day) < t && !r.done) { r.day = t; carry.push(r.id); }
+    });
+    if (cloud) {
+      if (blank.length) {
+        api(CONFIG.TABLE + '?id=in.(' + blank.join(',') + ')', {
+          method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify({ day: t })
+        }).catch(function () {});
+      }
+      if (carry.length) {
+        markCarried(carry);
+        api(CONFIG.TABLE + '?id=in.(' + carry.join(',') + ')', {
+          method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify({ day: t })
+        }).catch(function () {});
+      }
+    } else {
+      if (carry.length) markCarried(carry);
+    }
+    return rows;
+  }
+  function moveToToday(id){
+    var it = null;
+    state.items.forEach(function (x) { if (String(x.id) === String(id)) it = x; });
+    if (!it) return;
+    var patch = { day: todayStr() };
+    it.day = todayStr();
+    if (it.done) { it.done = false; patch.done = false; }
+    if (!cloud) { render(); renderHistory(); toast('已挪到今天'); return; }
+    api(CONFIG.TABLE + '?id=eq.' + it.id, {
+      method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify(patch)
+    }).then(function () { render(); renderHistory(); toast('已挪到今天'); })
+      .catch(function (e) { toast('挪动失败：' + e.message); });
   }
 
   /* ---------- 存储层 ---------- */
@@ -248,11 +374,17 @@ var CONFIG = {
       return;
     }
     setSync('正在读取云端…', '');
-    api(CONFIG.TABLE + '?select=*')
-      .then(function (rows) {
-        state.items = resetDaily((rows || []).map(normalize));
+    Promise.all([
+      api(CONFIG.TABLE + '?select=*'),
+      api(CONFIG.REVIEWS + '?select=*')
+    ])
+      .then(function (res) {
+        var rows = applyRollover(res[0] || []);
+        state.items = resetDaily(rows.map(normalize));
+        state.reviews = res[1] || [];
         setSync('已同步 · ' + new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}), '');
         if (!isEditing()) render();
+        else renderReview();
       })
       .catch(function (e) {
         setSync('读取失败：' + e.message, 'err');
@@ -261,7 +393,7 @@ var CONFIG = {
   function normalize(r){
     return {
       id: r.id, cat: r.cat, title: r.title,
-      done: !!r.done, due: r.due || '', created_at: r.created_at || '',
+      done: !!r.done, due: r.due || '', day: r.day || '', created_at: r.created_at || '',
       _new: false
     };
   }
@@ -273,14 +405,15 @@ var CONFIG = {
 
   /* ---------- 增删改 ---------- */
   function addItem(cat, title, due){
-    var it = { id: uid(), cat: cat, title: title, done: false, due: due || '', created_at: new Date().toISOString() };
+    var orig = { id: uid(), cat: cat, title: title, done: false, due: due || '', day: todayStr(), created_at: new Date().toISOString() };
+    var it = orig;
     state.items.push(it);
     render();
     if (!cloud) { lsSave(state.items); return; }
     api(CONFIG.TABLE, {
       method: 'POST',
       prefer: 'return=representation',
-      body: JSON.stringify({ cat: cat, title: title, done: false, due: due || null })
+      body: JSON.stringify({ cat: cat, title: title, done: false, due: due || null, day: todayStr() })
     }).then(function (rows) {
       if (rows && rows[0]) {
         it.id = rows[0].id;
@@ -368,7 +501,7 @@ var CONFIG = {
     grid.innerHTML = '';
 
     CATS.forEach(function (cat) {
-      var all = state.items.filter(function (i) { return i.cat === cat.key; });
+      var all = state.items.filter(function (i) { return i.cat === cat.key && inToday(cat.key, i); });
       var doneCount = all.filter(function (i) { return i.done; }).length;
 
       var sec = document.createElement('section');
@@ -412,7 +545,7 @@ var CONFIG = {
     });
 
     var done = 0, total = 0;
-    state.items.forEach(function (i) { total++; if (i.done) done++; });
+    state.items.forEach(function (i) { if (!inToday(i.cat, i)) return; total++; if (i.done) done++; });
     document.getElementById('doneNum').textContent = done;
     document.getElementById('allNum').textContent = total;
     document.getElementById('barFill').style.width = (total ? Math.round(done / total * 100) : 0) + '%';
@@ -427,6 +560,110 @@ var CONFIG = {
         el.focus();
       }
     }
+
+    renderReview();
+    if (!document.getElementById('history').classList.contains('hidden')) renderHistory();
+  }
+
+  /* ---------- 往日清单 ---------- */
+  function renderHistory(){
+    var box = document.getElementById('history');
+    var t = todayStr();
+    var past = {};
+    state.items.forEach(function (i) {
+      if (i.cat !== 'important' && i.cat !== 'trivial') return;
+      if (!i.day || String(i.day) >= t) return;
+      (past[i.day] = past[i.day] || []).push(i);
+    });
+    var days = Object.keys(past).sort().reverse().slice(0, 30);
+
+    if (!days.length) {
+      box.innerHTML = '<section class="section"><div class="empty" style="padding:14px 2px">还没有往日记录。今天的清单过 0 点后会归档到这里。</div></section>';
+      return;
+    }
+    var html = '<section class="section"><div class="sec-head"><h2 style="color:#334155">往日清单</h2>'
+             + '<span class="cnt">最近 ' + days.length + ' 天</span></div>';
+    days.forEach(function (d) {
+      var list = past[d];
+      var doneN = list.filter(function (x) { return x.done; }).length;
+      html += '<div class="day-block"><div class="day-head">' + fmtDayFull(d)
+            + '<span>' + doneN + ' / ' + list.length + ' 完成</span></div>';
+      list.forEach(function (it) {
+        html += '<div class="h-item' + (it.done ? ' is-done' : '') + '">'
+              + '<div class="dotm">' + (it.done ? '✓' : '') + '</div>'
+              + '<div class="t">' + esc(it.title) + '</div>'
+              + '<button class="move" data-move="' + it.id + '" title="' + (it.done ? '再在今天做一次' : '挪到今天') + '">→ 今天</button>'
+              + '</div>';
+      });
+      var rv = (state.reviews || []).filter(function (r) { return r.day === d; })[0];
+      if (rv && (rv.good || rv.improve || rv.action)) {
+        html += '<div class="rev-note">'
+              + (rv.good ? '<div><b>做得好：</b>' + esc(rv.good) + '</div>' : '')
+              + (rv.improve ? '<div><b>待优化：</b>' + esc(rv.improve) + '</div>' : '')
+              + (rv.action ? '<div><b>措施：</b>' + esc(rv.action) + '</div>' : '')
+              + '</div>';
+      }
+      html += '</div>';
+    });
+    html += '</section>';
+    box.innerHTML = html;
+    [].forEach.call(box.querySelectorAll('[data-move]'), function (b) {
+      b.addEventListener('click', function () { moveToToday(b.getAttribute('data-move')); });
+    });
+  }
+
+  /* ---------- 每日迭代 ---------- */
+  var revKeys = ['good', 'improve', 'action'];
+  function revEl(k){ return document.getElementById('rev' + k.charAt(0).toUpperCase() + k.slice(1)); }
+  function todayReview(){
+    var t = todayStr();
+    var r = null;
+    (state.reviews || []).forEach(function (x) { if (x.day === t) r = x; });
+    if (!r) { r = { day: t, good: '', improve: '', action: '' }; state.reviews.push(r); }
+    return r;
+  }
+  function renderReview(){
+    var d = document.getElementById('revDate');
+    if (!d) return;
+    d.textContent = fmtToday();
+    var r = todayReview();
+    revKeys.forEach(function (k) {
+      var el = revEl(k);
+      if (el && document.activeElement !== el) el.value = r[k] || '';
+    });
+  }
+  var revTimer = null;
+  function saveReview(){
+    var r = todayReview();
+    if (!cloud) {
+      try { localStorage.setItem('todoWeb.review.' + todayStr(), JSON.stringify(r)); } catch (e) {}
+      return;
+    }
+    api(CONFIG.REVIEWS + '?on_conflict=day', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: JSON.stringify({ day: r.day, good: r.good || '', improve: r.improve || '', action: r.action || '' })
+    }).then(function () {
+      setSync('已保存 · ' + new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}), '');
+    }).catch(function (e) {
+      setSync('每日迭代保存失败：' + e.message, 'err');
+    });
+  }
+  function bindReview(){
+    revKeys.forEach(function (k) {
+      var el = revEl(k);
+      if (!el) return;
+      el.addEventListener('input', function () {
+        todayReview()[k] = el.value;
+        clearTimeout(revTimer);
+        revTimer = setTimeout(saveReview, 900);
+      });
+      el.addEventListener('blur', function () {
+        clearTimeout(revTimer);
+        todayReview()[k] = el.value;
+        saveReview();
+      });
+    });
   }
 
   function row(cat, it){
@@ -447,7 +684,13 @@ var CONFIG = {
     var pen = document.createElement('button');
     pen.className = 'pen'; pen.type = 'button'; pen.textContent = '✎'; pen.title = '修改';
     pen.addEventListener('click', function (e) { e.stopPropagation(); startEdit(body, title, it); });
-    title.appendChild(txt); title.appendChild(pen);
+    title.appendChild(txt);
+    if ((cat.key === 'important' || cat.key === 'trivial') && carriedIds().some(function (x) { return String(x) === String(it.id); })) {
+      var tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = '承接昨日';
+      tg.title = '昨天没划掉，自动滚到今天';
+      title.appendChild(tg);
+    }
+    title.appendChild(pen);
     body.appendChild(title);
 
     if (it.due) {
@@ -498,6 +741,13 @@ var CONFIG = {
     else { state.items = lsLoad(); render(); toast('已刷新'); }
   });
 
+  document.getElementById('btnHistory').addEventListener('click', function () {
+    var h = document.getElementById('history');
+    var hidden = h.classList.toggle('hidden');
+    this.textContent = hidden ? '往日清单' : '收起往日清单';
+    if (!hidden) renderHistory();
+  });
+
   if (cloud) {
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') load();
@@ -507,6 +757,7 @@ var CONFIG = {
     }, 20000);
   }
 
+  bindReview();
   load();
 })();
 </script>
